@@ -25,6 +25,7 @@ from collections import deque
 
 from backend import config
 from backend.tracker_engines import SIFTMapTracker
+from backend.combat_detector import CombatDetector
 
 
 # 坐标过滤参数
@@ -202,6 +203,9 @@ class MapTrackerWeb:
         )
         self._worker_thread.start()
         print("  ⚡ SIFT 后台处理线程已启动")
+
+        # ========== 战斗/污染检测器 ==========
+        self.combat_detector = CombatDetector()
 
     # ========== 坐标平滑 ==========
 
@@ -430,7 +434,9 @@ class MapTrackerWeb:
             try:
                 self.process_frame(need_base64=False, need_jpeg=self._push_jpeg)
             except Exception as e:
+                import traceback
                 print(f"[sift-worker] 处理异常: {e}")
+                traceback.print_exc()
                 continue
             if self.result_callback is not None:
                 try:
@@ -462,6 +468,13 @@ class MapTrackerWeb:
             if self.current_frame_bgr is None:
                 return None
             minimap_bgr = self.current_frame_bgr.copy()
+
+        # ========== 帧有效性校验（防止异常尺寸导致 numpy 越界）==========
+        if minimap_bgr.ndim != 3 or minimap_bgr.shape[0] < 4 or minimap_bgr.shape[1] < 4:
+            return None
+
+        # ========== 战斗/污染检测（基于原始上传帧的上半部分）==========
+        combat_result = self.combat_detector.detect(minimap_bgr)
 
         half_view = config.VIEW_SIZE // 2
 
@@ -508,6 +521,9 @@ class MapTrackerWeb:
             'arrow_angle': getattr(self, '_last_arrow_angle_out', 0),
             'arrow_stopped': getattr(self, '_last_arrow_stopped_out', True),
             'coord_lock': self.sift_engine.coord_lock_enabled,
+            # 战斗/污染状态
+            'in_combat': combat_result.get('in_combat', False),
+            'contamination_count': combat_result.get('count', 0),
         }
 
         self.latest_result_frame = final_bgr

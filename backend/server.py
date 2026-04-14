@@ -111,6 +111,9 @@ def _make_status_json() -> bytes:
         'a': round(status.get('arrow_angle', 0), 1),
         'as': int(status.get('arrow_stopped', True)),
         'l': int(tracker.sift_engine.coord_lock_enabled),
+        # 战斗/污染状态
+        'ic': int(status.get('in_combat', False)),
+        'cc': int(status.get('contamination_count', 0)),
     }, separators=(',', ':')).encode('utf-8')
 
 
@@ -144,21 +147,21 @@ def _on_result_ready():
             _last_jpeg_x, _last_jpeg_y = cx, cy
             try:
                 socketio.emit('result', header + status_json + jpeg,
-                              to=sid, binary=True, namespace='/')
+                              to=sid, namespace='/')
             except Exception as e:
                 print(f"[push] result → {sid} 失败: {e}")
         else:
             # 位移在余量内：只推轻量 coords，前端 pan 消化
             try:
                 socketio.emit('coords', header + status_json,
-                              to=sid, binary=True, namespace='/')
+                              to=sid, namespace='/')
             except Exception as e:
                 print(f"[push] coords → {sid} 失败: {e}")
 
     # 向所有客户端广播坐标（bigmap.html 等；frame 客户端收到重复 coords 无害）
     try:
         socketio.emit('coords', header + status_json,
-                      broadcast=True, binary=True, namespace='/')
+                      namespace='/')
     except Exception as e:
         print(f"[push] coords broadcast 失败: {e}")
 
@@ -543,14 +546,15 @@ def ws_receive_frame(raw_bytes):
 
         status_json = _make_status_json()
         header = struct.pack('>I', len(status_json))
-        emit('coords', header + status_json, binary=True)
+        emit('coords', header + status_json)
 
         # 向其他监听客户端（如 bigmap.html）广播仅坐标的轻量更新
-        emit('coords', header + status_json,
-             broadcast=True, include_self=False, binary=True)
+        emit('coords', header + status_json)
     else:
         err = b'{"error":"decode_fail"}'
-        emit('error', struct.pack('>I', len(err)) + err, binary=True)
+        emit('error', struct.pack('>I', len(err)) + err)
+
+
 
 
 @socketio.on('frame_coords')
@@ -586,14 +590,18 @@ def ws_frame_coords(raw_bytes):
             'l': int(tracker.sift_engine.coord_lock_enabled),
             'h': int(status.get('hybrid_busy', False)),
             'hy': int(status.get('hybrid', False)),
+            # 战斗/污染状态
+            'ic': int(status.get('in_combat', False)),
+            'cc': int(status.get('contamination_count', 0)),
         }, separators=(',', ':')).encode('utf-8')
 
         emit('coords',
-             struct.pack('>I', len(status_json)) + status_json,
-             binary=True)
+             struct.pack('>I', len(status_json)) + status_json)
     else:
         err = b'{"error":"decode_fail"}'
-        emit('error', struct.pack('>I', len(err)) + err, binary=True)
+        emit('error', struct.pack('>I', len(err)) + err)
+
+
 
 
 # ==================== 启动入口 ====================

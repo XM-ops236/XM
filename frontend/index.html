@@ -1057,6 +1057,30 @@ function _drawArrowOnCanvas(ctx, cx, cy, angle, stopped) {
     ctx.restore();
 }
 
+/** 在地图 canvas 右下角绘制战斗/污染状态提示条（和 SCENE_CHANGE 同风格）*/
+function _drawCombatBar(ctx, vSize) {
+    if (!_combatState.inCombat && _combatState.count === 0) return; // 无数据时不绘制
+    var barH = 24;
+    var text = '';
+    var bgColor, textColor;
+    if (_combatState.inCombat) {
+        bgColor = 'rgba(255,63,161,0.55)';
+        textColor = '#000';
+        text = '☢️ 遭遇污染';
+    } else {
+        bgColor = 'rgba(76,175,80,0.45)';
+        textColor = '#000';
+        text = '🧹 本次污染: ' + _combatState.count;
+    }
+    ctx.save();
+    ctx.fillStyle = bgColor;
+    ctx.fillRect(0, vSize - barH, vSize, barH);
+    ctx.fillStyle = textColor;
+    ctx.font = '12px sans-serif'; ctx.textAlign = 'left';
+    ctx.fillText(text, 8, vSize - 8);
+    ctx.restore();
+}
+
 /** 主渲染：根据 _renderMode 选择全图裁切或 JPEG 位移 */
 function _renderMapCanvas() {
     if (!resultCanvas) return;
@@ -1116,6 +1140,7 @@ function _renderMapCanvas() {
             ctx.fillStyle = '#ffcc44'; ctx.font = '12px sans-serif'; ctx.textAlign = 'left';
             ctx.fillText('这个区域重定位中...', 8, 16);
         }
+        _drawCombatBar(ctx, vSize);
         return;
     }
 
@@ -1177,6 +1202,8 @@ function _renderMapCanvas() {
             ctx.fillStyle = '#ffcc44'; ctx.font = '12px sans-serif'; ctx.textAlign = 'left';
             ctx.fillText('这个区域重定位中...', 8, 16);
         }
+        // 战斗/污染状态：右下角常驻提示（和 SCENE_CHANGE 同风格）
+        _drawCombatBar(ctx, vSize);
     }
 }
 
@@ -1437,8 +1464,19 @@ var _lastStatus = null;
             _analyzeCount++;
             setTimeout(checkLockReadiness, 50);
         }
+        // 更新战斗/污染状态指示器
+        _updateCombatIndicator(status);
     };
 })();
+
+// ========== 战斗/污染状态（canvas 绘制，和 SCENE_CHANGE 提示条同风格）==========
+var _combatState = { inCombat: false, count: 0 };
+
+function _updateCombatIndicator(st) {
+    if (!st) return;
+    _combatState.inCombat = !!st.in_combat;
+    _combatState.count = st.contamination_count || 0;
+}
 
 // 定期轮询 + 初始化检查
 applyCompatibilityGuards();

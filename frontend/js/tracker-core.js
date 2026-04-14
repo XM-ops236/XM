@@ -640,6 +640,8 @@ const TrackerCore = (() => {
                                     coord_lock: !!status.l,
                                     hybrid: !!status.hy,
                                     hybrid_busy: !!status.h,
+                                    in_combat: !!status.ic,
+                                    contamination_count: status.cc || 0,
                                 }
                             };
                             self.logUpdate(_fmtResult(result.status, (byteLen / 1024).toFixed(1)));
@@ -690,6 +692,8 @@ const TrackerCore = (() => {
                                 coord_lock: !!status.l,
                                 hybrid: !!status.hy,
                                 hybrid_busy: !!status.h,
+                                in_combat: !!status.ic,
+                                contamination_count: status.cc || 0,
                             }
                         };
                         self.logUpdate(_fmtResult(result.status, (buf.byteLength / 1024).toFixed(1)));

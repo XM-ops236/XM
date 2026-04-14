@@ -714,6 +714,8 @@ class SIFTMapTracker:
             if len(good_curr) < 4:
                 return None
             disp = good_curr - good_prev
+            if disp.shape[1] < 2:
+                return None
             dx_mm = float(np.median(disp[:, 0]))
             dy_mm = float(np.median(disp[:, 1]))
             confidence = len(good_curr) / max(len(self._lk_prev_pts), 1)
